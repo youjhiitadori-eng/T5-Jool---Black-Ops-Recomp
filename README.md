@@ -96,6 +96,10 @@ The T5Jool directory server is open source: [tools/directory](tools/directory/RE
 
 Zombies co-op online and the T5Jool dedicated servers of v0.8 ([SERVER.md](SERVER.md)) are not on the new engine yet.
 
+### Playing over ZeroTier
+
+You can use ZeroTier as a virtual LAN between players on different networks: everyone joins and is authorized on the same private ZeroTier network, then uses the game's existing LAN/direct-connect networking. Zombies LAN discovery currently uses IPv4 broadcast, so automatic discovery over ZeroTier is not guaranteed on every Android VPN setup; the Zombies LAN menu also has no manual ZeroTier-IP field yet. Multiplayer's Direct Connect can be used with the host's ZeroTier managed IPv4 and game port where available. See [ZeroTier LAN setup and current limitations](docs/ZEROTIER-LAN.md) before testing.
+
 ## Frame generation and antialiasing
 
 **Android:** Settings → **Antialiasing (post-process) → FXAA** smooths jagged edges at a low cost.
