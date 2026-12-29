@@ -140,7 +140,7 @@ for mode in sp mp; do
     SPLIT=$SP
     step "Engine: $( [ $mode = sp ] && echo 'Campaign and Zombies (libmain.so)' || echo 'Multiplayer (libmain_mp.so)' ), ARMv8.2 $V82"
     B=$OUT/build-$mode$VARIANT
-    "$CMAKE" -S "$ROOT" -B "$B" "${ANDROID_CMAKE[@]}" -DT5_SP=$SP -DKISAK_DIRECT_CONNECT=ON -DKISAK_EXPERIMENTAL_SPLITSCREEN=$SPLIT -DT5_ARMV82=$V82 \
+    "$CMAKE" -S "$ROOT" -B "$B" "${ANDROID_CMAKE[@]}" -DT5_SP=$SP -DT5_GL=ON -DT5_VKNATIVE=ON -DKISAK_DIRECT_CONNECT=ON -DKISAK_EXPERIMENTAL_SPLITSCREEN=$SPLIT -DT5_ARMV82=$V82 \
         -DT5_ANDROID_DEPS="$PREFIX" -DT5_ANDROID_EXTRA="$EXTRA" -DT5_ANDROID_SOURCES="$SRC" > /dev/null
     LC_ALL=C "$NINJA" -k 0 -C "$B" KisakBlack main_hook hook_impl file_redirect_hook gsl_alloc_hook 2>&1 \
         | grep -E "error|FAILED|undefined|multiple definition|ld:" | head -60 || true
