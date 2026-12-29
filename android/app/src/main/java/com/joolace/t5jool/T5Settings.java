@@ -61,7 +61,7 @@ final class T5Settings {
     static File lsfgDll(Context ctx) {
         return new File(ctx.getFilesDir(), "lsfg/Lossless.dll");
     }
-    static final String[] RENDERER_LABELS = { "Vulkan (DXVK)", "OpenGL ES (experimental)", "Vulkan native (test)" };
+    static final String[] RENDERER_LABELS = { "Vulkan (DXVK)", "OpenGL ES Native", "Vulkan Native" };
     static final String[] POSTAA_LABELS = { "Off", "FXAA (light, replaces the upscaler)" };
     int sharpness;      // 100..200 (SGSR)
     int fps;            // 0 = senza limite
