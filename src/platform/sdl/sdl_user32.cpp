@@ -284,15 +284,16 @@ void Translate(const SDL_Event &e)
     case SDL_WINDOWEVENT:
         switch (e.window.event)
         {
+        case SDL_WINDOWEVENT_FOCUS_LOST:
+            BO1Touch_Reset(); // SDL/Android may omit FINGERUP while pausing: never leave a virtual button held
+            g_focus = nullptr;
+            Post(wnd, WM_ACTIVATE, WA_INACTIVE, 0);
+            Post(wnd, WM_KILLFOCUS, 0, 0);
+            break;
         case SDL_WINDOWEVENT_FOCUS_GAINED:
             g_focus = wnd;
             Post(wnd, WM_ACTIVATE, WA_ACTIVE, 0);
             Post(wnd, WM_SETFOCUS, 0, 0);
-            break;
-        case SDL_WINDOWEVENT_FOCUS_LOST:
-            g_focus = nullptr;
-            Post(wnd, WM_ACTIVATE, WA_INACTIVE, 0);
-            Post(wnd, WM_KILLFOCUS, 0, 0);
             break;
         case SDL_WINDOWEVENT_MINIMIZED:
             Post(wnd, WM_ACTIVATE, static_cast<WPARAM>(WA_INACTIVE | (1 << 16)), 0);
@@ -416,6 +417,7 @@ void Translate(const SDL_Event &e)
     }
 
     case SDL_APP_WILLENTERBACKGROUND:
+        BO1Touch_Reset(); // background can arrive without individual finger-up events
         g_focus = nullptr;
         Post(wnd, WM_ACTIVATE, WA_INACTIVE, 0);
         break;
