@@ -4,6 +4,7 @@
 #include <SDL.h>
 struct _XINPUT_GAMEPAD;
 void BO1Touch_Init();                  // dvars bo1_touch*
+void BO1Touch_Reset();                 // releases every virtual touch when Android loses focus
 void BO1Touch_Draw(int localClientNum); // from SCR_DrawScreenField: draws the controls, tracks "in game"
 void BO1Touch_StartEdit();             // layout editor (move / resize the controls)
 bool BO1Touch_IsEditing();
