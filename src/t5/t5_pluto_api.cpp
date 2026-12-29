@@ -1446,7 +1446,7 @@ extern int g_t5FireTrace[64];
 namespace {
 // usercmd button bits, counted from the top bit of the word as bitarray::setBit does
 const unsigned kBtnFire = 0x80000000u >> 0, kBtnMelee = 0x80000000u >> 2, kBtnUse = 0x80000000u >> 3,
-               kBtnReload = 0x80000000u >> 4, kBtnJump = 0x80000000u >> 10;
+               kBtnReload = 0x80000000u >> 4, kBtnJump = 0x80000000u >> 10, kBtnAds = 0x80000000u >> 11;
 
 float Dist2D(const float *a, const float *b)
 {
@@ -1983,7 +1983,7 @@ void NativeBotCmd(int clientNum, usercmd_s *cmd, gclient_s *client)
     const bool knifeOnly = round == 1 || !anyAmmo;
     // what it is up to, every 4 s for the first 10 minutes
     static int s_infoAt[64], s_infoLines[64];
-    if (now >= s_infoAt[clientNum] && s_infoLines[clientNum] < 150) {
+    if (now >= s_infoAt[clientNum] && s_infoLines[clientNum] < 900) {   // about an hour of play
         s_infoAt[clientNum] = now + 4000;
         ++s_infoLines[clientNum];
         Com_Printf(15, "[t5] zombies bot %d: round %d, %d points, %s, %s, buying %d\n", clientNum, round,
@@ -2140,6 +2140,13 @@ void NativeBotCmd(int clientNum, usercmd_s *cmd, gclient_s *client)
             moveDir[1] = ps->origin[1] - g_entities[nb.target].r.currentOrigin[1];
             moving = true;
         }
+        // shooting a zombie that isn't close: it stands and aims down the sights, as a player does (fired on
+        // the move and from the hip the shots spread so much that it hardly ever hit). It still walks after
+        // the player once they get far.
+        const bool engaging = !knifeOnly && nb.target >= 0 && nb.targetDist > 150.0f && weapon > 0
+            && BG_GetAmmoInClip(ps, (unsigned)weapon) > 0;
+        if (engaging && nb.hostDist < 400.0f)
+            moving = false;
         // stuck: no progress in a second while trying to move -> jump and sidestep, then a new path
         if (now >= nb.checkAt) {
             if (moving && Dist2D(ps->origin, nb.checkPos) < 20.0f && now >= nb.unstickUntil) {
@@ -2213,7 +2220,12 @@ void NativeBotCmd(int clientNum, usercmd_s *cmd, gclient_s *client)
         } else if (knifeOnly && !down) {
             // round 1: no shots (down, it can only shoot)
         } else if (clip > 0) {
-            const float allowed = std::atan2(22.0f, nb.targetDist > 1.0f ? nb.targetDist : 1.0f) * 57.29578f + 2.0f;
+            const bool ads = nb.targetDist > 150.0f;
+            if (ads)
+                cmd->button_bits.array[0] |= kBtnAds;
+            // fires once the aim is on the body (tighter down the sights, where the shots go where it looks)
+            const float allowed = std::atan2(ads ? 14.0f : 22.0f, nb.targetDist > 1.0f ? nb.targetDist : 1.0f) * 57.29578f
+                + (ads ? 0.75f : 2.0f);
             if (nb.aimErr < allowed) {
                 const WeaponDef *d = BG_GetWeaponDef((unsigned)weapon);
                 // full auto: hold; the others: press and let go, one shot a press
@@ -2233,6 +2245,36 @@ void NativeBotCmd(int clientNum, usercmd_s *cmd, gclient_s *client)
             nb.reloadAt = now + 300;
         }
     }
+}
+
+// Jool Menu aim lock: the enemy nearest the crosshair, within 25 degrees and 2500 units, in sight and in reach
+// of a bullet. Enemies are AI only (zombies, enemy soldiers): never players, never friendly AI.
+int AimLockTarget(int self, const float *eye, const float *viewAngles)
+{
+    int best = -1;
+    float bestOff = 25.0f;
+    for (int i = 0; i < level.num_entities; ++i) {
+        const gentity_s *e = &g_entities[i];
+        if (!IsZombie(e) || (e->sentient && e->sentient->eTeam == TEAM_ALLIES))
+            continue;
+        if (Dist3D(eye, e->r.currentOrigin) > 2500.0f)
+            continue;
+        float p[3], dir[3], ang[3];
+        ZombieAimPoint(e, p);
+        p[2] += e->r.maxs[2] > 8.0f ? e->r.maxs[2] * 0.18f : 10.0f;   // the head rather than the chest
+        dir[0] = p[0] - eye[0]; dir[1] = p[1] - eye[1]; dir[2] = p[2] - eye[2];
+        vectoangles(dir, ang);
+        const float dy = std::fabs(AngleNormalize180(ang[1] - viewAngles[1]));
+        const float dp = std::fabs(AngleNormalize180(ang[0] - viewAngles[0]));
+        const float off = std::sqrt(dy * dy + dp * dp);
+        if (off >= bestOff)
+            continue;
+        if (!ClearLine(eye, p, self, i) || !ClearShot(eye, p, self, i))
+            continue;
+        bestOff = off;
+        best = i;
+    }
+    return best;
 }
 }  // namespace
 
@@ -2611,7 +2653,43 @@ void T5_Pluto_SnapshotCanonicals(int inst)
     Com_Printf(15, "[t5] script field names: %u kept\n", (unsigned)s_canonByName.size());
 }
 
+unsigned int T5_Pluto_Canonical(const char *name)
+{
+    return Canonical(name);
+}
+
 const char *T5_Pluto_CanonicalName(unsigned int canonical)
 {
     return CanonicalName(canonical);
+}
+
+// Jool Menu aim lock (SP only: Campaign and Zombies, against AI). While the player aims down the sights the
+// view turns onto the enemy nearest the crosshair, quickly but not in one jump.
+void T5_AimLock_Frame(int clientNum)
+{
+    if (!IsPlayingPlayer(clientNum))
+        return;
+    gentity_s *ent = &g_entities[clientNum];
+    playerState_s *ps = &ent->client->ps;
+    if (ps->fWeaponPosFrac < 0.5f)
+        return;   // only while aiming down the sights
+    static int s_target = -1, s_scanAt;
+    float eye[3];
+    BotEye(ent->client, eye);
+    const int now = svs.time;
+    if (now >= s_scanAt || s_target < 0 || !IsZombie(&g_entities[s_target])) {
+        s_scanAt = now + 100;
+        s_target = AimLockTarget(clientNum, eye, ps->viewangles);
+    }
+    if (s_target < 0)
+        return;
+    float p[3], dir[3], want[3];
+    ZombieAimPoint(&g_entities[s_target], p);
+    p[2] += g_entities[s_target].r.maxs[2] > 8.0f ? g_entities[s_target].r.maxs[2] * 0.18f : 10.0f;
+    dir[0] = p[0] - eye[0]; dir[1] = p[1] - eye[1]; dir[2] = p[2] - eye[2];
+    vectoangles(dir, want);
+    float ang[3] = { ps->viewangles[0], ps->viewangles[1], ps->viewangles[2] };
+    for (int k = 0; k < 2; ++k)
+        ang[k] += AngleNormalize180(want[k] - ang[k]) * 0.5f;   // half the way each server frame
+    SetClientViewAngle(ent, ang);
 }

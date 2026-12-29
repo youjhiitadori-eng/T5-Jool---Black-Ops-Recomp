@@ -162,6 +162,28 @@ const Row &MergedRow(size_t i)
         return lanGames[merged[i].row].row;
     return dirClients[merged[i].dir]->Rows()[merged[i].row];
 }
+// T5Jool: the rows the server list shows, by identity. The merged list is rebuilt whenever a directory
+// page or a LAN answer arrives, so its order can change between drawing the list and pressing Join: the
+// shown index then picked another game. Join and the password prompt map the shown row back by this key.
+std::vector<std::string> shownKeys;
+size_t MergedCount();
+std::string MergedKey(size_t i)
+{
+    if (merged[i].dir == kLan)
+        return "lan:" + lanGames[merged[i].row].address.Text();
+    return std::to_string(merged[i].dir) + ":" + MergedRow(i).id;
+}
+// The merged index of the row shown at `index`, or -1 when that game is no longer listed.
+int ShownToMerged(int index)
+{
+    const size_t count = MergedCount();
+    if (index < 0 || (size_t)index >= shownKeys.size())
+        return -1;
+    for (size_t i = 0; i < count; ++i)
+        if (MergedKey(i) == shownKeys[index])
+            return (int)i;
+    return -1;
+}
 size_t MergedCount()
 {
     Merge();
@@ -333,9 +355,11 @@ void UpdateRows()
         return;
     lastRevision = RevisionSum();
     cls.numunrankedservers = (int)MergedCount();
+    shownKeys.clear();
     for (int i = 0; i < cls.numunrankedservers; ++i)
     {
         const Row &r = MergedRow(i);
+        shownKeys.push_back(MergedKey(i));
         auto &s = cls.unrankedServers[i];
         s = {};
         s.adr.type = NA_BAD;
@@ -614,6 +638,15 @@ bool Directory_IsRow(int source, int index)
     return Directory_Source(source) && AnyClient() && index >= 0 && index < (int)MergedCount() &&
            index < cls.numunrankedservers;
 }
+// T5Jool: how this game reached its host, for the scoreboard: "Direct", "Relay", "LAN", "Host" or "".
+static const char *s_connectionVia = "";
+const char *Directory_ConnectionLabel()
+{
+    if (com_sv_running && com_sv_running->current.enabled)
+        return "Host";
+    return s_connectionVia;
+}
+
 const char *Directory_Status()
 {
     const std::string &status = AnyClient() ? shownStatus : lastStatus;
@@ -967,6 +1000,7 @@ void Directory_Frame()
     for (auto &c : dirClients)
         if (c && c->TakeConnect(destination))
         {
+            s_connectionVia = c->ConnectViaRelay() ? "Relay" : "Direct";
             // Text is constructed only from validated numeric address components.
             Cbuf_AddText(0, va("set onlinegame 0; set systemlink 1; set xblive_basictraining 0; connect %s\n",
                                destination.Text().c_str()));
@@ -1030,7 +1064,9 @@ void Directory_ConnectionStarted(const char *address)
 // changes must not redirect the entered password to another game host.
 bool Directory_PromptJoinPassword(int source, int index)
 {
-    if (!Directory_IsRow(source, index) || !MergedRow(index).password) return false;
+    if (!Directory_IsRow(source, index)) return false;
+    index = ShownToMerged(index);   // T5Jool: the game that was shown, wherever it is in the list now
+    if (index < 0 || !MergedRow(index).password) return false;
     // The ID is per directory; the directory number keeps it unique.
     passwordJoinId = std::to_string(merged[index].dir) + ":" + MergedRow(index).id;
     passwordJoinGeneration = generation.load(std::memory_order_relaxed);
@@ -1079,6 +1115,14 @@ bool Directory_Join(int source, int index)
 {
     if (!Directory_IsRow(source, index))
         return false;
+    // T5Jool: join the game that was shown and selected, not whatever sits at that place in the list now
+    index = ShownToMerged(index);
+    if (index < 0)
+    {
+        Com_PrintWarning(14, "Directory: the selected game is no longer listed\n");
+        Dvar_SetStringByName("ui_errorMessage", "That game is no longer available. Refresh the list and try again.");
+        return true;
+    }
     const Row &row = MergedRow(index);
     if (row.map.size() >= sizeof(cls.unrankedServers[0].mapName) ||
         row.gametype.size() >= sizeof(cls.unrankedServers[0].gameType))
@@ -1086,8 +1130,12 @@ bool Directory_Join(int source, int index)
         Com_PrintWarning(14, "Directory row cannot fit this build's map/gametype fields\n");
         return true;
     }
-    if (row.mod != ModTag(Dvar_GetString("fs_game")))
+    // T5Jool: mod folder names compared without case (the same mod is often unpacked as "Zombie_X" on one
+    // phone and "zombie_x" on another), and the reason logged.
+    if (I_stricmp(row.mod.c_str(), ModTag(Dvar_GetString("fs_game")).c_str()))
     {
+        Com_PrintWarning(14, "Directory: the host runs mod '%s', this game runs '%s'\n", row.mod.c_str(),
+                         ModTag(Dvar_GetString("fs_game")).c_str());
         Dvar_SetStringByName("ui_errorMessage", UI_SafeTranslateString("OPENBLOPS_SERVER_OTHER_MOD"));
         Com_PrintWarning(14, "Directory: select the host's mod before joining\n");
         return true;
@@ -1103,6 +1151,7 @@ bool Directory_Join(int source, int index)
         // Same network: connect straight to the host, no directory or relay.
         const Endpoint to = lanGames[ref.row].address;
         Com_Printf(14, "Directory LAN: joining %s\n", to.Text().c_str());
+        s_connectionVia = "LAN";
         Cbuf_AddText(0, va("set onlinegame 0; set systemlink 1; set xblive_basictraining 0; connect %s\n",
                            to.Text().c_str()));
         return true;

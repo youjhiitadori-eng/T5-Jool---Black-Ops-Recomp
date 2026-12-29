@@ -1,17 +1,48 @@
 # Changelog
 
-## Unreleased
+## v0.25-alpha
+*December 2026*
+
+> **Online fixes**: Join now takes you to the game you picked, the scoreboard shows if you're on a **Direct** or **Relay** connection, and there's a **Direct connections only** option. The **keyboard opens** for the server name and password. **Converted mods' custom maps** can be hosted. In the Jool Menu, **aim lock** and **see enemies through walls** for Campaign and Zombies (AI only). Plus more crash fixes.
+
+### Jool Menu
+- **Aim lock** (Player page, Campaign and Zombies only): while you aim down the sights, the view turns onto the enemy nearest the crosshair. It only targets AI, never other players.
+- **See enemies through walls** (same page, Campaign and Zombies only): a box around each AI enemy, red behind a wall and yellow in sight.
+
+### Online
+- **Hosting a custom map from a converted mod** (`.kbz` files, like Minecraft Tower): its maps now show up under Custom map.
+- **Join goes to the game you selected.** The server list could reorder itself while it was open (new games, LAN answers), and Join then took you to whatever game sat in that spot. If the game you picked has closed, you now get a message instead.
+- **The scoreboard shows how you're connected**: Direct, Relay, LAN or Host, in the corner where the server's address used to be.
+- **Settings > Online > Direct connections only**: join only when your phone can connect straight to the host, never through the relay (which adds ping).
+
+### Fixes
+- **Another feet-placement (IK) crash fixed**, seen on a mod map.
+- **Fewer crashes after broken physics or glass**: two checks failing at the same moment on different threads no longer stop the game (seen in Campaign after a window shattered).
+- **Android: menu text fields open a box with your keyboard**, such as the online server name and password.
+- **Android: no extra crash when the game closes on an error.** Error exits now leave the same way as a normal quit, so Android's text layout no longer aborts on a destroyed mutex.
+
+## v0.24-alpha
+*December 2026*
+
+> **T5Jool's own Zombies bots** (experimental): add up to three from the Jool Menu, no script needed. **Performance back to 0.21** on Low settings and weak phones; **Android 17** support; no more **opening scene at every death** in the Campaign; **co-op points** kept after bleeding out; **grenades** up to 4 again; **mouse sensitivity** and **hold to aim** for keyboard and mouse; and a long list of crash fixes from your logs.
 
 ### Zombies
+- **LAN on a custom map: joining works when the mod folder names differ only in upper/lower case**, and the log says which mod each side runs when they don't match.
+- **Online: joining a game on a map you don't have no longer crashes** (a DLC or mod map the host has): you get a message instead.
+- **Grenades add up again**: each new round tops your grenades up to 4, as in the original game, instead of always leaving 2.
+- **Jool Menu: the round changer works again** (it said "this map has no round counter").
+- **Jool Menu: refilling ammo no longer crashes** when a weapon has no free ammo slot.
 - **Co-op: bleeding out no longer resets your points to 500.** A player who dies keeps their points on respawn, with the original game's small penalty and 1500-point minimum.
+- **T5Jool's own Zombies bots (experimental).** Still being tested: they may get stuck, miss or not buy everything. Jool Menu > Zombies > **Bots (experimental)** sets how many bots play with you (up to three, saved); **Restart the map with them** starts the map again with them. No script mod is needed: T5Jool adds them when the map starts and plays them itself. They follow you along the map's paths and get themselves unstuck, shoot the nearest zombie they can see (turning to aim like a player, not instantly), reload, knife zombies that reach them, switch to a weapon that has ammo, and revive players who are down: they go to you at once, guard you while zombies are on them, and revive anyway once you have been down 15 seconds. In round 1 they only knife, as players do to save points and ammo. Bots added by a bots script are played the same way. With their own points they buy wall weapons (while they only have pistols or one gun, or when their guns are nearly empty) and ammo for the wall guns they have, perks (Juggernog first) and from the Mystery Box (with points to spare), near you and when no zombie is close. They don't open doors: that stays your call.
 
 ### Controls
 - **Mouse sensitivity is back** in Settings > Controls > Keyboard and mouse.
 - **Hold to aim with the right mouse button** (same section): on, aiming lasts while the button is held; off, a click toggles it as before.
 - **Touch: sprint with the stick can be turned off** (Settings > Touch > Sprint with the stick), for players who use the sprint or L3 button.
 
-### Zombies
-- **T5Jool's own Zombies bots.** Jool Menu > Zombies > **Bots** sets how many bots play with you (up to three, saved); **Restart the map with them** starts the map again with them. No script mod is needed: T5Jool adds them when the map starts and plays them itself. They follow you along the map's paths and get themselves unstuck, shoot the nearest zombie they can see (turning to aim like a player, not instantly), reload, knife zombies that reach them, switch to a weapon that has ammo, and revive players who are down: they go to you at once, guard you while zombies are on them, and revive anyway once you have been down 15 seconds. In round 1 they only knife, as players do to save points and ammo. Bots added by a bots script are played the same way. With their own points they buy wall weapons (while they only have pistols or one gun, or when their guns are nearly empty) and ammo for the wall guns they have, perks (Juggernog first) and from the Mystery Box (with points to spare), near you and when no zombie is close. They don't open doors: that stays your call.
+### Split-screen
+- **Vulkan: no more white area in split-screen** on Mali phones. The part of the screen around the two views is now cleared to black every frame.
+- **Split-screen diagnostics in the log** (`[t5-split]` and `[t5-vk] split:` lines), to track down the remaining split-screen problems.
 
 ### Fixes
 - **Mods and custom maps: the map name is no longer cut.** The launcher passes every setting on the game's command line, which the game cut at 1024 characters; with a mod and a longer player name the map name at the end lost its last letters (`zombie_cheese` became `zombie_chee`) and the map was not found. The limit is now 16 KB.
@@ -30,6 +61,13 @@
 - **OpenGL ES: sun shadows as cheap as in 0.21.** Since 0.22 each of the sun shadow's four taps was filtered with four fetches, sixteen a pixel; now one compared fetch each. `T5_GL_SHADOW=pcf` keeps the smoother edges.
 - **Vulkan native: the pipeline cache is saved at most once a minute.** It is tens of MB, and since 0.22 it was written every ten seconds while a new map built its pipelines.
 - **Redemption: no stutter in the Huey.** A debug line was written to the log every frame there; the debug lines on the look sensitivity, the field of view and the turn rate are now limited.
+
+### Known issues
+- The **Zombies bots** are experimental: they may get stuck, miss shots or not buy everything. Logs from games with them help a lot.
+- **Changing map after a mod map** can still freeze or crash on some phones: restart the app between maps.
+- **Custom GPU drivers** (Turnip on Adreno 8xx, PanVK and others on Mali) can cause graphics glitches: try the system driver first.
+- **Split-screen** is experimental: Zombies only, heavy on weak devices.
+- The **flashlight casts no shadows**.
 
 ## v0.23-alpha
 *December 2026*
