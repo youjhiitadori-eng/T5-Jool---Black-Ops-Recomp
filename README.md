@@ -35,7 +35,7 @@ A native 64-bit port of Black Ops (Campaign, Zombies and Multiplayer) for Linux 
 
 - **Native, not emulated**: the game code runs as a 64-bit program on x86_64 Linux and arm64 Android
 - **The whole game**: Campaign, Zombies (all the maps you own) and Multiplayer
-- **Vulkan renderer**: Direct3D 9 translated by DXVK, with a persistent shader cache; an **OpenGL ES renderer** for GPUs where Vulkan does not work
+- **Native renderers**: a direct D3D9-to-OpenGL ES 3 backend (EGL/GLES, no DXVK or Vulkan translation) for broad Android GPU compatibility, plus native Vulkan and the DXVK-backed Vulkan path; renderer can be selected in the launcher
 - **Upscalers**: Snapdragon GSR and FSR 1, render scale and sharpness options
 - **Graphics presets**: Potato, Battery, Balanced, Quality, Smooth
 - **Frame generation**: Lossless Scaling frame generation, with your own copy of Lossless Scaling
