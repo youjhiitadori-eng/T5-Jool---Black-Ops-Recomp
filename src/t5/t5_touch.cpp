@@ -811,6 +811,21 @@ void BO1Touch_Init()
     bo1_touch_autohide = _Dvar_RegisterBool("bo1_touch_autohide", true, 1u, "T5Jool: nasconde i comandi touch quando si usa un controller");
 }
 
+void BO1Touch_Reset()
+{
+    // Android may pause or lose focus without delivering SDL_FINGERUP for every pointer.
+    // Release every virtual button immediately so movement/fire/aim cannot remain stuck.
+    std::lock_guard<std::mutex> l(s_lock);
+    s_fingerCount = 0;
+    s_menuFingerCount = 0;
+    s_menuMouseHeld = false;
+    s_dragFinger = -1;
+    s_pinchFinger = -1;
+    s_pendX = s_pendY = 0.0f;
+    s_lookRemX = s_lookRemY = 0.0f;
+    s_lastFlush = 0;
+}
+
 bool BO1Touch_HandleEvent(const SDL_Event *e)
 {
     if (!bo1_touch)
